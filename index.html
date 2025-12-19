@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>比赛记录管理</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            padding-bottom: 80px;
+        }
+        .header {
+            background-color: #2196F3;
+            color: white;
+            padding: 16px;
+            text-align: center;
+        }
+        .empty-tip {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+        .add-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #2196F3;
+            color: white;
+            font-size: 30px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        .modal-btns {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .btn-cancel {
+            background-color: #ccc;
+            color: #333;
+        }
+        .btn-confirm {
+            background-color: #2196F3;
+            color: white;
+        }
+        /* 比赛记录列表样式 */
+        .record-list {
+            padding: 10px;
+        }
+        .record-item {
+            background-color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            position: relative; /* 为删除按钮定位 */
+        }
+        .record-item h3 {
+            margin-bottom: 8px;
+            color: #2196F3;
+        }
+        .record-meta {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
+        /* 删除按钮样式 */
+        .delete-match-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: #f44336;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        /* 轮次记录页面样式 */
+        .round-page {
+            padding: 15px;
+            padding-top: 70px; /* 为返回按钮预留空间 */
+        }
+        .page-header {
+            margin-bottom: 20px;
+        }
+        .page-header h2 {
+            color: #2196F3;
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+        .stats {
+            background-color: #e3f2fd;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        .round-table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .round-table th, .round-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        .round-table th {
+            background-color: #f5f5f5;
+            font-weight: 600;
+        }
+        .round-actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        .delete-btn {
+            background-color: #f44336;
+            color: white;
+        }
+        .back-btn {
+            position: fixed;
+            top: 20px; /* 调整顶部距离 */
+            left: 20px; /* 调整左侧距离 */
+            background-color: #2196F3;
+            color: white;
+            z-index: 999;
+            padding: 8px 12px; /* 调整按钮大小 */
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 比赛列表页面 -->
+    <div id="list-page">
+        <div class="header">
+            <h1>比赛记录</h1>
+        </div>
+        <div id="empty-tip" class="empty-tip">暂无比赛记录，点击右下角加号添加</div>
+        <div id="record-list" class="record-list"></div>
+        <button class="add-btn" onclick="openCreateModal()">+</button>
+    </div>
+
+    <!-- 轮次记录页面 -->
+    <div id="round-page" class="round-page" style="display: none;">
+        <button class="btn back-btn" onclick="backToList()">返回</button>
+        <div class="page-header">
+            <h2 id="round-title"></h2>
+            <div class="record-meta" id="round-meta"></div>
+            <div class="stats" id="round-stats">当前战绩：0-0</div>
+        </div>
+        <table class="round-table">
+            <thead>
+                <tr>
+                    <th>轮次</th>
+                    <th>对手卡组</th>
+                    <th>场地</th>
+                    <th>结果</th>
+                </tr>
+            </thead>
+            <tbody id="round-table-body"></tbody>
+        </table>
+        <div class="round-actions">
+            <button class="btn delete-btn" onclick="deleteLastRound()">删除最后一轮</button>
+            <button class="btn btn-confirm" onclick="openAddRoundModal()">添加轮次</button>
+        </div>
+    </div>
+
+    <!-- 创建比赛弹窗 -->
+    <div id="create-modal" class="modal">
+        <div class="modal-content">
+            <h2>创建比赛记录</h2>
+            <div class="form-group">
+                <label for="match-title">题目</label>
+                <input type="text" id="match-title" placeholder="输入比赛标题">
+            </div>
+            <div class="form-group">
+                <label for="match-date">日期</label>
+                <input type="datetime-local" id="match-date">
+            </div>
+            <div class="form-group">
+                <label for="match-deck">卡组</label>
+                <select id="match-deck">
+                    <!-- 28个卡组选项，示例数据 -->
+                    <option value="卡组1">卡组1</option>
+                    <option value="卡组2">卡组2</option>
+                    <option value="卡组3">卡组3</option>
+                    <option value="卡组4">卡组4</option>
+                    <option value="卡组5">卡组5</option>
+                    <option value="卡组6">卡组6</option>
+                    <option value="卡组7">卡组7</option>
+                    <option value="卡组8">卡组8</option>
+                    <option value="卡组9">卡组9</option>
+                    <option value="卡组10">卡组10</option>
+                    <option value="卡组11">卡组11</option>
+                    <option value="卡组12">卡组12</option>
+                    <option value="卡组13">卡组13</option>
+                    <option value="卡组14">卡组14</option>
+                    <option value="卡组15">卡组15</option>
+                    <option value="卡组16">卡组16</option>
+                    <option value="卡组17">卡组17</option>
+                    <option value="卡组18">卡组18</option>
+                    <option value="卡组19">卡组19</option>
+                    <option value="卡组20">卡组20</option>
+                    <option value="卡组21">卡组21</option>
+                    <option value="卡组22">卡组22</option>
+                    <option value="卡组23">卡组23</option>
+                    <option value="卡组24">卡组24</option>
+                    <option value="卡组25">卡组25</option>
+                    <option value="卡组26">卡组26</option>
+                    <option value="卡组27">卡组27</option>
+                    <option value="卡组28">卡组28</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="match-category">分类</label>
+                <select id="match-category">
+                    <option value="城市赛">城市赛</option>
+                    <option value="店赛">店赛</option>
+                    <option value="区域公开赛">区域公开赛</option>
+                    <option value="全国公开赛">全国公开赛</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="match-env">环境</label>
+                <input type="text" id="match-env" value="铸魂淬炼" readonly>
+            </div>
+            <div class="form-group">
+                <label for="match-people">人数（可选）</label>
+                <input type="number" id="match-people" placeholder="输入参赛人数">
+            </div>
+            <div class="form-group">
+                <label for="match-rank">排名（可选）</label>
+                <input type="number" id="match-rank" placeholder="输入你的排名">
+            </div>
+            <div class="modal-btns">
+                <button class="btn btn-cancel" onclick="closeCreateModal()">取消</button>
+                <button class="btn btn-confirm" onclick="createMatch()">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加轮次弹窗 -->
+    <div id="round-modal" class="modal">
+        <div class="modal-content">
+            <h2>添加轮次记录</h2>
+            <div class="form-group">
+                <label for="round-deck">对手卡组</label>
+                <select id="round-deck">
+                    <!-- 复用28个卡组选项 -->
+                    <option value="卡组1">卡组1</option>
+                    <option value="卡组2">卡组2</option>
+                    <option value="卡组3">卡组3</option>
+                    <option value="卡组4">卡组4</option>
+                    <option value="卡组5">卡组5</option>
+                    <option value="卡组6">卡组6</option>
+                    <option value="卡组7">卡组7</option>
+                    <option value="卡组8">卡组8</option>
+                    <option value="卡组9">卡组9</option>
+                    <option value="卡组10">卡组10</option>
+                    <option value="卡组11">卡组11</option>
+                    <option value="卡组12">卡组12</option>
+                    <option value="卡组13">卡组13</option>
+                    <option value="卡组14">卡组14</option>
+                    <option value="卡组15">卡组15</option>
+                    <option value="卡组16">卡组16</option>
+                    <option value="卡组17">卡组17</option>
+                    <option value="卡组18">卡组18</option>
+                    <option value="卡组19">卡组19</option>
+                    <option value="卡组20">卡组20</option>
+                    <option value="卡组21">卡组21</option>
+                    <option value="卡组22">卡组22</option>
+                    <option value="卡组23">卡组23</option>
+                    <option value="卡组24">卡组24</option>
+                    <option value="卡组25">卡组25</option>
+                    <option value="卡组26">卡组26</option>
+                    <option value="卡组27">卡组27</option>
+                    <option value="卡组28">卡组28</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="round-field1">场地（上）</label>
+                <select id="round-field1">
+                    <option value="场地1">场地1</option>
+                    <option value="场地2">场地2</option>
+                    <option value="场地3">场地3</option>
+                    <option value="场地4">场地4</option>
+                    <option value="场地5">场地5</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="round-field2">场地（下）</label>
+                <select id="round-field2">
+                    <option value="场地A">场地A</option>
+                    <option value="场地B">场地B</option>
+                    <option value="场地C">场地C</option>
+                    <option value="场地D">场地D</option>
+                    <option value="场地E">场地E</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="round-result">结果</label>
+                <select id="round-result">
+                    <option value="先手胜">先手胜</option>
+                    <option value="先手负">先手负</option>
+                    <option value="后手胜">后手胜</option>
+                    <option value="后手负">后手负</option>
+                </select>
+            </div>
+            <div class="modal-btns">
+                <button class="btn btn-cancel" onclick="closeRoundModal()">取消</button>
+                <button class="btn btn-confirm" onclick="addRound()">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let currentMatchId = null;
+        let matches = JSON.parse(localStorage.getItem('matches')) || [];
+
+        // 初始化页面
+        window.onload = function() {
+            // 设置默认日期为当前时间
+            const now = new Date();
+            const formattedDate = now.toISOString().slice(0, 16);
+            document.getElementById('match-date').value = formattedDate;
+            
+            renderMatchList();
+        };
+
+        // 渲染比赛列表
+        function renderMatchList() {
+            const listEl = document.getElementById('record-list');
+            const emptyTip = document.getElementById('empty-tip');
+            
+            if (matches.length === 0) {
+                emptyTip.style.display = 'block';
+                listEl.innerHTML = '';
+                return;
+            }
+            
+            emptyTip.style.display = 'none';
+            listEl.innerHTML = '';
+            
+            matches.forEach((match, index) => {
+                const item = document.createElement('div');
+                item.className = 'record-item';
+                
+                // 点击记录主体进入详情页（排除删除按钮区域）
+                item.onclick = (e) => {
+                    if (!e.target.classList.contains('delete-match-btn')) {
+                        openRoundPage(index);
+                    }
+                };
+                
+                // 计算战绩
+                let win = 0, lose = 0;
+                if (match.rounds && match.rounds.length > 0) {
+                    match.rounds.forEach(round => {
+                        if (round.result.includes('胜')) win++;
+                        if (round.result.includes('负')) lose++;
+                    });
+                }
+                
+                // 添加删除按钮
+                item.innerHTML = `
+                    <button class="delete-match-btn" onclick="deleteMatch(${index}, event)">删除</button>
+                    <h3>${match.title}</h3>
+                    <div class="record-meta">
+                        日期：${formatDate(match.date)}<br>
+                        分类：${match.category} | 卡组：${match.deck}<br>
+                        人数：${match.people || '未填写'} | 排名：${match.rank || '未填写'}<br>
+                        当前战绩：${win}-${lose}
+                    </div>
+                `;
+                listEl.appendChild(item);
+            });
+        }
+
+        // 删除整个比赛记录
+        function deleteMatch(index, event) {
+            // 阻止事件冒泡，避免触发进入详情页的逻辑
+            event.stopPropagation();
+            
+            if (confirm('确定要删除这条比赛记录吗？删除后无法恢复！')) {
+                // 删除对应索引的比赛记录
+                matches.splice(index, 1);
+                // 保存到本地存储
+                saveMatches();
+                // 重新渲染列表
+                renderMatchList();
+            }
+        }
+
+        // 打开创建比赛弹窗
+        function openCreateModal() {
+            document.getElementById('create-modal').style.display = 'flex';
+        }
+
+        // 关闭创建比赛弹窗
+        function closeCreateModal() {
+            document.getElementById('create-modal').style.display = 'none';
+            // 清空表单
+            document.getElementById('match-title').value = '';
+            document.getElementById('match-people').value = '';
+            document.getElementById('match-rank').value = '';
+        }
+
+        // 创建比赛记录
+        function createMatch() {
+            const title = document.getElementById('match-title').value.trim();
+            if (!title) {
+                alert('请输入比赛标题！');
+                return;
+            }
+            
+            const newMatch = {
+                id: Date.now(), // 用时间戳作为唯一ID
+                title: title,
+                date: document.getElementById('match-date').value,
+                deck: document.getElementById('match-deck').value,
+                category: document.getElementById('match-category').value,
+                env: document.getElementById('match-env').value,
+                people: document.getElementById('match-people').value || '',
+                rank: document.getElementById('match-rank').value || '',
+                rounds: [] // 轮次记录初始为空
+            };
+            
+            matches.push(newMatch);
+            saveMatches();
+            closeCreateModal();
+            renderMatchList();
+            
+            // 创建后直接进入轮次页面
+            openRoundPage(matches.length - 1);
+        }
+
+        // 打开轮次记录页面
+        function openRoundPage(index) {
+            currentMatchId = index;
+            const match = matches[index];
+            
+            // 更新页面标题和元信息
+            document.getElementById('round-title').textContent = match.title;
+            document.getElementById('round-meta').innerHTML = `
+                日期：${formatDate(match.date)} | 分类：${match.category} | 卡组：${match.deck}<br>
+                环境：${match.env} | 人数：${match.people || '未填写'} | 排名：${match.rank || '未填写'}
+            `;
+            
+            // 计算并更新战绩
+            calculateStats();
+            
+            // 渲染轮次表格
+            renderRoundTable();
+            
+            // 切换页面显示
+            document.getElementById('list-page').style.display = 'none';
+            document.getElementById('round-page').style.display = 'block';
+        }
+
+        // 返回列表页面
+        function backToList() {
+            document.getElementById('round-page').style.display = 'none';
+            document.getElementById('list-page').style.display = 'block';
+            renderMatchList(); // 刷新列表（战绩可能有变化）
+        }
+
+        // 打开添加轮次弹窗
+        function openAddRoundModal() {
+            document.getElementById('round-modal').style.display = 'flex';
+        }
+
+        // 关闭添加轮次弹窗
+        function closeRoundModal() {
+            document.getElementById('round-modal').style.display = 'none';
+        }
+
+        // 添加轮次记录
+        function addRound() {
+            const match = matches[currentMatchId];
+            const newRound = {
+                roundNum: match.rounds.length + 1,
+                opponentDeck: document.getElementById('round-deck').value,
+                field1: document.getElementById('round-field1').value,
+                field2: document.getElementById('round-field2').value,
+                result: document.getElementById('round-result').value
+            };
+            
+            match.rounds.push(newRound);
+            saveMatches();
+            closeRoundModal();
+            
+            // 更新页面
+            calculateStats();
+            renderRoundTable();
+        }
+
+        // 删除最后一轮
+        function deleteLastRound() {
+            const match = matches[currentMatchId];
+            if (match.rounds.length === 0) {
+                alert('暂无轮次记录可删除！');
+                return;
+            }
+            
+            if (confirm('确定要删除最后一轮记录吗？')) {
+                match.rounds.pop();
+                saveMatches();
+                
+                // 更新页面
+                calculateStats();
+                renderRoundTable();
+            }
+        }
+
+        // 渲染轮次表格
+        function renderRoundTable() {
+            const match = matches[currentMatchId];
+            const tableBody = document.getElementById('round-table-body');
+            tableBody.innerHTML = '';
+            
+            match.rounds.forEach((round, index) => {
+                const tr = document.createElement('tr');
+                // 点击行可编辑
+                tr.onclick = () => editRound(index);
+                
+                tr.innerHTML = `
+                    <td>R${round.roundNum}</td>
+                    <td>${round.opponentDeck}</td>
+                    <td>${round.field1}<br>${round.field2}</td>
+                    <td>${round.result}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // 编辑轮次（简化版：复用添加弹窗修改）
+        function editRound(index) {
+            const match = matches[currentMatchId];
+            const round = match.rounds[index];
+            
+            // 填充当前轮次数据到弹窗
+            document.getElementById('round-deck').value = round.opponentDeck;
+            document.getElementById('round-field1').value = round.field1;
+            document.getElementById('round-field2').value = round.field2;
+            document.getElementById('round-result').value = round.result;
+            
+            // 修改确认按钮逻辑
+            const confirmBtn = document.querySelector('#round-modal .btn-confirm');
+            confirmBtn.onclick = function() {
+                // 更新轮次数据
+                match.rounds[index] = {
+                    ...round,
+                    opponentDeck: document.getElementById('round-deck').value,
+                    field1: document.getElementById('round-field1').value,
+                    field2: document.getElementById('round-field2').value,
+                    result: document.getElementById('round-result').value
+                };
+                
+                saveMatches();
+                closeRoundModal();
+                
+                // 更新页面
+                calculateStats();
+                renderRoundTable();
+                
+                // 恢复原按钮逻辑
+                confirmBtn.onclick = addRound;
+            };
+            
+            openAddRoundModal();
+        }
+
+        // 计算战绩
+        function calculateStats() {
+            const match = matches[currentMatchId];
+            let win = 0, lose = 0;
+            
+            if (match.rounds && match.rounds.length > 0) {
+                match.rounds.forEach(round => {
+                    if (round.result.includes('胜')) win++;
+                    if (round.result.includes('负')) lose++;
+                });
+            }
+            
+            document.getElementById('round-stats').textContent = `当前战绩：${win}-${lose}`;
+        }
+
+        // 保存数据到本地存储
+        function saveMatches() {
+            localStorage.setItem('matches', JSON.stringify(matches));
+        }
+
+        // 格式化日期显示
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+    </script>
+</body>
+</html>
